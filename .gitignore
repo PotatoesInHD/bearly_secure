@@ -1,3 +1,43 @@
+# gitignore template from github
+# Binaries for programs and plugins
+bearly_secure
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Code coverage profiles and other test artifacts
+*.out
+coverage.html
+coverage.txt
+coverage.xml
+*.coverprofile
+profile.cov
+
+# Dependency directories (remove the comment below to include it)
+# vendor/
+
+# Go workspace file
+go.work
+go.work.sum
+
+# env file
+.env
+.env.local
+.env.*.local
+
+# Editor/IDE
+# .idea/
+# .vscode/
+
+# logs
+*.log
+
+# database
 data/*.sqlite
 data/*.sqlite-shm
 data/*.sqlite-wal
@@ -5,6 +45,6 @@ data/*.log
 data/uploads/*
 !data/uploads/mystery-shack-tax-exemption.pdf
 data/bulk-tax-documents/
-.env
-.env.local
-.env.*.local
+*.db
+
+# directories
