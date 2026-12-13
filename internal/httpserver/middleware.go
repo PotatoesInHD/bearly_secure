@@ -241,3 +241,10 @@ func boolToInt64(value bool) int64 {
 	}
 	return 0
 }
+
+func noSniffMiddleWare(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		responseWriter.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(responseWriter, request)
+	})
+}
