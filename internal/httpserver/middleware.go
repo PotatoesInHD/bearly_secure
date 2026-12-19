@@ -9,6 +9,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -246,5 +247,31 @@ func noSniffMiddleWare(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		responseWriter.Header().Set("X-Content-Type-Options", "nosniff")
 		next.ServeHTTP(responseWriter, request)
+	})
+}
+
+func noCSRFMiddleWare(next http.Handler, appOrigin string, renderer *templates.Renderer) http.Handler {
+	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodPost {
+			next.ServeHTTP(responseWriter, request)
+			return
+		}
+		origin := request.Header.Get("Origin")
+		if origin == appOrigin {
+			next.ServeHTTP(responseWriter, request)
+			return
+		}
+		if origin == "" {
+			referer := request.Header.Get("Referer")
+			parsedReferer, err := url.Parse(referer)
+			if err == nil && referer != "" && parsedReferer.Scheme+"://"+parsedReferer.Host == appOrigin {
+				next.ServeHTTP(responseWriter, request)
+				return
+			}
+		}
+		err := httpx.RespondWithErrorPage(responseWriter, renderer, http.StatusForbidden, "Forbidden!", "Access Denied!")
+		if err != nil {
+			http.Error(responseWriter, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		}
 	})
 }
