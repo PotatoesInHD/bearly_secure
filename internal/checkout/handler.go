@@ -83,6 +83,11 @@ func (handler *Handler) Submit(responseWriter http.ResponseWriter, request *http
 	if !ok {
 		return
 	}
+	providedToken, err := httpx.FormValue(request, "csrfToken")
+	if err != nil || !sessions.CSRFTokensMatch(current.Session.CSRFToken, providedToken) {
+		handler.errorPage(responseWriter, http.StatusForbidden, "Forbidden!", "Access Denied!")
+		return
+	}
 	items, err := handler.cartStore.ListItems(request.Context(), current.User.ID)
 	if err != nil {
 		handler.internalError(responseWriter, request, err)
