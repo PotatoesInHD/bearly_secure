@@ -281,6 +281,7 @@ func cspMiddleWare(next http.Handler) http.Handler {
 		nonce := fmt.Sprintf("'nonce-%s'", httpx.CSPNonce(request.Context()))
 		cspValue := fmt.Sprintf("default-src 'self' %s; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'", nonce)
 		responseWriter.Header().Set("Content-Security-Policy", cspValue)
+		responseWriter.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		responseWriter.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		next.ServeHTTP(responseWriter, request)
 	})
