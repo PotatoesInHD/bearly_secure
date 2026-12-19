@@ -278,7 +278,9 @@ func noCSRFMiddleWare(next http.Handler, appOrigin string, renderer *templates.R
 
 func cspMiddleWare(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		responseWriter.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'")
+		nonce := fmt.Sprintf("'nonce-%s'", httpx.CSPNonce(request.Context()))
+		cspValue := fmt.Sprintf("default-src 'self' %s; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'", nonce)
+		responseWriter.Header().Set("Content-Security-Policy", cspValue)
 		next.ServeHTTP(responseWriter, request)
 	})
 }
