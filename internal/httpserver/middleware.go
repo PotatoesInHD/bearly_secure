@@ -226,13 +226,6 @@ func boolToInt64(value bool) int64 {
 	return 0
 }
 
-func noSniffMiddleWare(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		responseWriter.Header().Set("X-Content-Type-Options", "nosniff")
-		next.ServeHTTP(responseWriter, request)
-	})
-}
-
 func noCSRFMiddleWare(next http.Handler, appOrigin string, renderer *templates.Renderer) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
@@ -259,13 +252,26 @@ func noCSRFMiddleWare(next http.Handler, appOrigin string, renderer *templates.R
 	})
 }
 
-func cspMiddleWare(next http.Handler) http.Handler {
+func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		nonce := fmt.Sprintf("'nonce-%s'", httpx.CSPNonce(request.Context()))
-		cspValue := fmt.Sprintf("default-src 'self' %s; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'", nonce)
+		cspValue := fmt.Sprintf("default-src 'self'; script-src 'self' %s; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'", nonce)
+		responseWriter.Header().Set("X-Content-Type-Options", "nosniff")
 		responseWriter.Header().Set("Content-Security-Policy", cspValue)
 		responseWriter.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		responseWriter.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		responseWriter.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+		requestURL := request.URL.Path
+		corp := "same-origin"
+		if requestURL == "/shipping-widget.css" || requestURL == "/shipping-widget.js" {
+			corp = "cross-origin"
+		}
+		responseWriter.Header().Set("Cross-Origin-Resource-Policy", corp)
+		responseWriter.Header().Set("Origin-Agent-Cluster", "?1")
+		responseWriter.Header().Set("X-DNS-Prefetch-Control", "off")
+		responseWriter.Header().Set("X-Download-Options", "noopen")
+		responseWriter.Header().Set("X-Permitted-Cross-Domain-Policies", "none")
+		responseWriter.Header().Set("X-XSS-Protection", "0")
 		next.ServeHTTP(responseWriter, request)
 	})
 }
