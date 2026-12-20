@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/joho/godotenv"
 )
 
 const (
@@ -36,6 +39,7 @@ type Config struct {
 	MaxPublicProductResults    int
 	ActiveEncryptionKeyVersion string
 	EncryptionKeys             map[string][32]byte
+	DownloadSigningKey         [32]byte
 }
 
 type AttackerLabConfig struct {
@@ -43,14 +47,22 @@ type AttackerLabConfig struct {
 }
 
 func Load(workingDirectory string) (Config, error) {
-	return Parse(processEnvironment(), workingDirectory)
+	return Parse(processEnvironment(workingDirectory), workingDirectory)
 }
 
 func LoadAttackerLab(workingDirectory string) (AttackerLabConfig, error) {
-	return ParseAttackerLab(processEnvironment())
+	return ParseAttackerLab(processEnvironment(workingDirectory))
 }
 
 func Parse(environment map[string]string, workingDirectory string) (Config, error) {
+	downloadSigningKey, err := requireEnvironmentVariable(environment, "DOWNLOAD_SIGNING_KEY")
+	if err != nil {
+		return Config{}, err
+	}
+	downloadSigningKeyHex, err := parseKey(downloadSigningKey, "DOWNLOAD_SIGNING_KEY")
+	if err != nil {
+		return Config{}, err
+	}
 	pawPalAPIKey, err := requireEnvironmentVariable(environment, "PAWPAL_API_KEY")
 	if err != nil {
 		return Config{}, err
@@ -93,6 +105,7 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 		MaxPublicProductResults:    MaxPublicProductResults,
 		ActiveEncryptionKeyVersion: activeEncryptionKeyVersion,
 		EncryptionKeys:             encryptionKeys,
+		DownloadSigningKey:         downloadSigningKeyHex,
 	}, nil
 }
 
@@ -107,8 +120,13 @@ func ParseAttackerLab(environment map[string]string) (AttackerLabConfig, error) 
 	return AttackerLabConfig{Port: port}, nil
 }
 
-func processEnvironment() map[string]string {
+func processEnvironment(workingDirectory string) map[string]string {
 	environment := make(map[string]string)
+	dotenvMap, err := godotenv.Read(filepath.Join(workingDirectory, ".env"))
+	if err != nil {
+		return nil
+	}
+	maps.Copy(environment, dotenvMap)
 	for _, entry := range os.Environ() {
 		name, value, found := strings.Cut(entry, "=")
 		if found {
@@ -189,7 +207,7 @@ func parseEncryptionKeys(environment map[string]string) (string, map[string][32]
 		if _, exists := keys[version]; exists {
 			return "", nil, fmt.Errorf("duplicate encryption key version: %s", version)
 		}
-		key, err := parseEncryptionKey(value, name)
+		key, err := parseKey(value, name)
 		if err != nil {
 			return "", nil, err
 		}
@@ -201,7 +219,7 @@ func parseEncryptionKeys(environment map[string]string) (string, map[string][32]
 	return activeVersion, keys, nil
 }
 
-func parseEncryptionKey(value, name string) ([32]byte, error) {
+func parseKey(value, name string) ([32]byte, error) {
 	decoded, err := hex.DecodeString(value)
 	if err != nil || len(decoded) != 32 {
 		return [32]byte{}, fmt.Errorf("%s must be exactly 64 hexadecimal characters", name)
