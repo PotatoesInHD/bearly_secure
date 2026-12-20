@@ -253,6 +253,6 @@ func newStaticHandler(publicRoot *os.Root) http.Handler {
 			http.NotFound(responseWriter, request)
 			return
 		}
-		fileServer.ServeHTTP(responseWriter, request)
+		fileSeer.ServeHTTP(responseWriter, request)
 	})
 }
