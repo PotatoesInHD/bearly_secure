@@ -35,22 +35,22 @@ func Encrypt(plaintext []byte, key [32]byte) (EncryptedPayload, error) {
 
 func Decrypt(payload EncryptedPayload, key [32]byte) ([]byte, error) {
 	if len(payload.AuthTag) != 16 || len(payload.Nonce) != 12 {
-		return nil, errors.New("invalid payload, can not decrypt")
+		return nil, errors.New("invalid encrypted payload")
 	}
 	block, err := aes.NewCipher(key[:])
 	if err != nil {
-		return nil, errors.New("invalid payload, can not decrypt")
+		return nil, fmt.Errorf("create decryption cipher: %w", err)
 	}
 	aead, err := cipher.NewGCM(block)
 	if err != nil {
-		return nil, errors.New("invalid payload, can not decrypt")
+		return nil, fmt.Errorf("create authenticated decryption: %w", err)
 	}
 	sealed := make([]byte, 0, len(payload.Ciphertext)+len(payload.AuthTag))
 	sealed = append(sealed, payload.Ciphertext...)
 	sealed = append(sealed, payload.AuthTag...)
 	plaintext, err := aead.Open(nil, payload.Nonce, sealed, nil)
 	if err != nil {
-		return nil, errors.New("invalid payload, can not decrypt")
+		return nil, errors.New("encrypted payload failed authentication")
 	}
 	return plaintext, nil
 }
