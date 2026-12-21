@@ -1,0 +1,56 @@
+package storage
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"errors"
+	"fmt"
+)
+
+type EncryptedPayload struct {
+	Nonce      []byte
+	AuthTag    []byte
+	Ciphertext []byte
+}
+
+func Encrypt(plaintext []byte, key [32]byte) (EncryptedPayload, error) {
+	block, err := aes.NewCipher(key[:])
+	if err != nil {
+		return EncryptedPayload{}, fmt.Errorf("create encription cipher: %w", err)
+	}
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return EncryptedPayload{}, fmt.Errorf("create authenticated encryption: %w", err)
+	}
+	nonce := make([]byte, aead.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return EncryptedPayload{}, fmt.Errorf("generate encryption nonce: %w", err)
+	}
+	sealed := aead.Seal(nil, nonce, plaintext, nil)
+	authTag := sealed[len(sealed)-16:]
+	ciphertext := sealed[:len(sealed)-16]
+	return EncryptedPayload{Nonce: nonce, AuthTag: authTag, Ciphertext: ciphertext}, nil
+}
+
+func Decrypt(payload EncryptedPayload, key [32]byte) ([]byte, error) {
+	if len(payload.AuthTag) != 16 || len(payload.Nonce) != 12 {
+		return nil, errors.New("invalid payload, can not decrypt")
+	}
+	block, err := aes.NewCipher(key[:])
+	if err != nil {
+		return nil, errors.New("invalid payload, can not decrypt")
+	}
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, errors.New("invalid payload, can not decrypt")
+	}
+	sealed := make([]byte, 0, len(payload.Ciphertext)+len(payload.AuthTag))
+	sealed = append(sealed, payload.Ciphertext...)
+	sealed = append(sealed, payload.AuthTag...)
+	plaintext, err := aead.Open(nil, payload.Nonce, sealed, nil)
+	if err != nil {
+		return nil, errors.New("invalid payload, can not decrypt")
+	}
+	return plaintext, nil
+}
