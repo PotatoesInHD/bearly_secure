@@ -40,6 +40,7 @@ type Config struct {
 	ActiveEncryptionKeyVersion string
 	EncryptionKeys             map[string][32]byte
 	DownloadSigningKey         [32]byte
+	TrustedProxyHops           int
 }
 
 type AttackerLabConfig struct {
@@ -55,6 +56,14 @@ func LoadAttackerLab(workingDirectory string) (AttackerLabConfig, error) {
 }
 
 func Parse(environment map[string]string, workingDirectory string) (Config, error) {
+	trustedProxyHopsString, err := requireEnvironmentVariable(environment, "TRUST_PROXY_HOPS")
+	if err != nil {
+		return Config{}, err
+	}
+	trustedProxyHops, err := parseNonNegativeInteger(trustedProxyHopsString, "TRUST_PROXY_HOPS")
+	if err != nil {
+		return Config{}, err
+	}
 	downloadSigningKey, err := requireEnvironmentVariable(environment, "DOWNLOAD_SIGNING_KEY")
 	if err != nil {
 		return Config{}, err
@@ -106,6 +115,7 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 		ActiveEncryptionKeyVersion: activeEncryptionKeyVersion,
 		EncryptionKeys:             encryptionKeys,
 		DownloadSigningKey:         downloadSigningKeyHex,
+		TrustedProxyHops:           trustedProxyHops,
 	}, nil
 }
 
