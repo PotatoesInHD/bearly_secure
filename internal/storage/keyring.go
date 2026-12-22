@@ -1,5 +1,3 @@
-//lint:file-ignore U1000 Some code in this file is used later
-
 package storage
 
 import (
@@ -62,11 +60,44 @@ func (keyring *Keyring) ActiveVersion() string {
 }
 
 func (keyring *Keyring) Encrypt(plaintext []byte) (string, error) {
-	return string(plaintext), nil
+	configuredKeyRing, err := requireKeyring(keyring)
+	if err != nil {
+		return "", fmt.Errorf("encrypt require keyring: %w", err)
+	}
+	key, ok := configuredKeyRing.keys[configuredKeyRing.activeVersion]
+	if !ok {
+		return "", fmt.Errorf("missing active key: %s", configuredKeyRing.activeVersion)
+	}
+	payload, err := Encrypt(plaintext, key)
+	if err != nil {
+		return "", fmt.Errorf("encrypt encrypt keyring: %w", err)
+	}
+	return serializeEncryptedPayload(versionedEncryptedPayload{
+		KeyVersion: configuredKeyRing.activeVersion,
+		Nonce:      payload.Nonce,
+		AuthTag:    payload.AuthTag,
+		Ciphertext: payload.Ciphertext,
+	})
 }
 
 func (keyring *Keyring) Decrypt(serialized string) ([]byte, error) {
-	return []byte(serialized), nil
+	configuredKeyRing, err := requireKeyring(keyring)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt require keyring: %w", err)
+	}
+	versionPayload, err := deserializeEncryptedPayload(serialized)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt deserialize payload: %w", err)
+	}
+	key, ok := configuredKeyRing.keys[versionPayload.KeyVersion]
+	if !ok {
+		return nil, fmt.Errorf("missing key version: %s", versionPayload.KeyVersion)
+	}
+	return Decrypt(EncryptedPayload{
+		Nonce:      versionPayload.Nonce,
+		AuthTag:    versionPayload.AuthTag,
+		Ciphertext: versionPayload.Ciphertext,
+	}, key)
 }
 
 func requireKeyring(keyring *Keyring) (*Keyring, error) {
