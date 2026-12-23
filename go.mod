@@ -3,6 +3,7 @@ module github.com/bootdotdev/learn-web-security
 go 1.27.5
 
 require (
+	github.com/alexedwards/argon2id v1.0.0
 	github.com/go-webauthn/webauthn v0.17.4
 	github.com/google/uuid v1.6.0
 	github.com/joho/godotenv v1.5.1
