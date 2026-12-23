@@ -3,12 +3,12 @@ module github.com/bootdotdev/learn-web-security
 go 1.27.5
 
 require (
-	github.com/alexedwards/argon2id v1.0.0
 	github.com/go-webauthn/webauthn v0.17.4
 	github.com/google/uuid v1.6.0
 	github.com/joho/godotenv v1.5.1
 	github.com/pquerna/otp v1.4.0
 	github.com/pressly/goose/v3 v3.27.3
+	golang.org/x/crypto v0.54.0
 	modernc.org/sqlite v1.56.0
 )
 
@@ -29,7 +29,6 @@ require (
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
-	golang.org/x/crypto v0.54.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
 	golang.org/x/sys v0.47.0 // indirect
 	modernc.org/libc v1.74.4 // indirect
