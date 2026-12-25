@@ -138,13 +138,24 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 	if err != nil {
 		return nil, err
 	}
+	productsRateLimitMW := fixedWindowRateLimiter(
+		rateLimitOptions{
+			window:  1 * time.Minute,
+			maximum: 30,
+			key:     clientIPKeyWithTrustedProxies(options.TrustedProxyHops),
+			onLimit: func(w http.ResponseWriter, r *http.Request, _ rateLimitState) {
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+				httpx.RespondWithJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many requests"})
+			},
+		})
+
 	dynamicMux := http.NewServeMux()
 	dynamicMux.HandleFunc("GET /{$}", storefrontHandler.Storefront)
 	dynamicMux.HandleFunc("GET /search", storefrontHandler.Search)
 	dynamicMux.HandleFunc("GET /products/{id}", storefrontHandler.Product)
 	dynamicMux.HandleFunc("GET /api/account/orders", apiHandler.AccountOrders)
 	dynamicMux.HandleFunc("GET /api/orders/{id}", apiHandler.Order)
-	dynamicMux.HandleFunc("GET /api/products", apiHandler.Products)
+	dynamicMux.Handle("GET /api/products", productsRateLimitMW(http.HandlerFunc(apiHandler.Products)))
 	dynamicMux.HandleFunc("OPTIONS /api/products", apiHandler.ProductsOptions)
 	dynamicMux.HandleFunc("GET /api/integrations/warehouse/orders", apiHandler.WarehouseOrders)
 	dynamicMux.Handle("POST /products/{id}/reviews", parseForm(options.MaxRequestBodyBytes, renderer)(http.HandlerFunc(reviewHandler.Create)))
@@ -214,14 +225,9 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 		}
 	})
 
-	rlOptions := rateLimitOptions{
-		window:  1 * time.Minute,
-		maximum: 100,
-		key:     clientIPKeyWithTrustedProxies(options.TrustedProxyHops),
-	}
 	dynamicHandler := applyMiddleware(
 		dynamicMux,
-		fixedWindowRateLimiter(rlOptions),
+		fixedWindowRateLimiter(rateLimitOptions{window: 1 * time.Minute, maximum: 100, key: clientIPKeyWithTrustedProxies(options.TrustedProxyHops)}),
 		noCSRFMiddleWare(options.AppOrigin, renderer),
 	)
 
