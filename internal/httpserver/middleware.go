@@ -110,6 +110,7 @@ func newFixedWindowLimiter(options rateLimitOptions) *fixedWindowLimiter {
 	if options.key == nil {
 		options.key = clientIPKey
 	}
+
 	return &fixedWindowLimiter{
 		options:     options,
 		counters:    make(map[string]rateLimitCounter),
@@ -181,9 +182,17 @@ func (limiter *fixedWindowLimiter) reject(responseWriter http.ResponseWriter, re
 }
 
 func fixedWindowRateLimiter(options rateLimitOptions) middleware {
-	validateRateLimitOptions(options)
+	rateLimiter := newFixedWindowLimiter(options)
 	return func(next http.Handler) http.Handler {
-		return next
+		return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+			rlState, limited := rateLimiter.consume(request)
+			if limited {
+				rateLimiter.reject(responseWriter, request, rlState)
+				return
+			}
+			setRateLimitHeaders(responseWriter, rlState)
+			next.ServeHTTP(responseWriter, request)
+		})
 	}
 }
 
@@ -226,30 +235,32 @@ func boolToInt64(value bool) int64 {
 	return 0
 }
 
-func noCSRFMiddleWare(next http.Handler, appOrigin string, renderer *templates.Renderer) http.Handler {
-	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodPost {
-			next.ServeHTTP(responseWriter, request)
-			return
-		}
-		origin := request.Header.Get("Origin")
-		if origin == appOrigin {
-			next.ServeHTTP(responseWriter, request)
-			return
-		}
-		if origin == "" {
-			referer := request.Header.Get("Referer")
-			parsedReferer, err := url.Parse(referer)
-			if err == nil && referer != "" && parsedReferer.Scheme+"://"+parsedReferer.Host == appOrigin {
+func noCSRFMiddleWare(appOrigin string, renderer *templates.Renderer) middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+			if request.Method != http.MethodPost {
 				next.ServeHTTP(responseWriter, request)
 				return
 			}
-		}
-		err := httpx.RespondWithErrorPage(responseWriter, renderer, http.StatusForbidden, "Forbidden!", "Access Denied!")
-		if err != nil {
-			http.Error(responseWriter, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-		}
-	})
+			origin := request.Header.Get("Origin")
+			if origin == appOrigin {
+				next.ServeHTTP(responseWriter, request)
+				return
+			}
+			if origin == "" {
+				referer := request.Header.Get("Referer")
+				parsedReferer, err := url.Parse(referer)
+				if err == nil && referer != "" && parsedReferer.Scheme+"://"+parsedReferer.Host == appOrigin {
+					next.ServeHTTP(responseWriter, request)
+					return
+				}
+			}
+			err := httpx.RespondWithErrorPage(responseWriter, renderer, http.StatusForbidden, "Forbidden!", "Access Denied!")
+			if err != nil {
+				http.Error(responseWriter, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			}
+		})
+	}
 }
 
 func securityHeaders(next http.Handler) http.Handler {
